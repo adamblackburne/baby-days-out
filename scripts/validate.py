@@ -7,9 +7,10 @@ Exits 0 if the file is valid, 1 (with a list of problems) if not.
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-TOP_KEYS = {"updated", "new_since", "week_start", "week_end", "notes", "events"}
+TOP_KEYS = {"updated", "last_updated", "new_since", "week_start", "week_end", "notes", "events"}
 REQUIRED = ["id", "title", "organiser", "date", "start", "end", "venue", "address",
             "area", "category", "age", "cost", "free", "booking", "url", "highlight", "added"]
 OPTIONAL = {"urls", "highlight_reason"}
@@ -51,6 +52,19 @@ def validate(data):
     for k in ("updated", "new_since", "week_start", "week_end"):
         if k in data and not is_date(data[k]):
             errs.append(f"{k} is not a valid YYYY-MM-DD date: {data[k]!r}")
+    if "last_updated" in data:
+        lu = data["last_updated"]
+        try:
+            ts = datetime.fromisoformat(lu)
+        except (TypeError, ValueError):
+            ts = None
+        if ts is None or ts.tzinfo is None:
+            errs.append("last_updated must be an ISO date-time with UTC offset, "
+                        f"e.g. 2026-11-30T08:41:00+00:00: {lu!r}")
+        elif is_date(data.get("updated")):
+            uk_day = ts.astimezone(ZoneInfo("Europe/London")).date().isoformat()
+            if uk_day != data["updated"]:
+                errs.append(f"last_updated ({lu}) is not on the same UK day as updated ({data['updated']})")
     if "notes" in data and not isinstance(data["notes"], str):
         errs.append("notes must be a string")
     errs += [f"banned key {p}" for p in find_banned(data)]

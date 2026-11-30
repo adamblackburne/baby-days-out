@@ -82,6 +82,8 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
 .cell .ln{font-size:12px;line-height:1.25;padding:2px 5px;border-radius:6px;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cell .ln.local{background:var(--loc)}.cell .ln.central{background:var(--cen);color:var(--bg)}
 
+.stamp{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:6px 14px;border-radius:999px;background:var(--card);font-weight:700;font-size:15px}
+.stamp::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--loc);flex:none}
 .err{padding:40px 0;color:var(--mute)}
 [hidden]{display:none!important}
 @media(max-width:760px){.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.day{min-height:96px;padding:8px 5px;border-radius:12px}.day b{font-size:13px}.day span.n{font-size:22px}.mag{width:12px;height:12px}.cell{min-height:58px;padding:4px}.cell .ln{font-size:0;height:8px;padding:0}}
@@ -114,6 +116,7 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
 </div></header>
 
 <main class="wrap">
+  <p class="stamp" id="stamp" hidden></p>
   <section class="view" id="v-this-week" hidden>
     <h1 id="wk-title">This week</h1>
     <div class="meta" id="wk-meta"></div>
@@ -213,7 +216,7 @@ function renderWeek(pfx,s,en,label,hlInWeek){
   const all=data.events.filter(e=>e.date&&e.date>=s&&e.date<=en);
   const list=all.filter(e=>e.date>=from).filter(pass).sort(byTime);
   $('#'+pfx+'-title').textContent=label+': '+fmt(s,{day:'numeric',month:'short'})+' – '+fmt(en,{day:'numeric',month:'short',year:'numeric'});
-  $('#'+pfx+'-meta').innerHTML=`<span>${list.length} event${list.length===1?'':'s'} ${pfx==='wk'?'still to come this week':'next week'}</span><span style="color:var(--mute)">Updated ${esc(fmt(data.updated,{weekday:'short',day:'numeric',month:'short'}))}</span>`;
+  $('#'+pfx+'-meta').innerHTML=`<span>${list.length} event${list.length===1?'':'s'} ${pfx==='wk'?'still to come this week':'next week'}</span>`;
   let strip='';
   for(let i=0;i<7;i++){const k=addDays(s,i),d=D(k);const past=k<W.today;const es=past?[]:list.filter(e=>e.date===k);
     strip+=`<a class="day${es.length?'':' empty'}${past?' past':''}" href="#${pfx==='wk'?'this-week':'next-week'}" data-jump="${pfx}-${k}"><b>${d.toLocaleDateString('en-GB',{weekday:'short'})}</b><span class="n">${d.getDate()}</span><div class="mags">${es.map(e=>`<i class="mag ${e.area}${e.highlight?' hl':''}" title="${esc(e.title)}"></i>`).join('')}</div></a>`;}
@@ -272,9 +275,23 @@ document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>el.addEventListener
 window.addEventListener('hashchange',render);
 {const h=$('header.top'),setH=()=>document.documentElement.style.setProperty('--hdr',h.offsetHeight+'px');setH();if(window.ResizeObserver)new ResizeObserver(setH).observe(h);else addEventListener('resize',setH)}
 
+// "Last updated Monday 30 November, 8:41am" in UK time. Uses last_updated (set by each update run);
+// falls back to the date-only "updated" field if it is missing.
+function lastUpdated(d){
+  const ts=d.last_updated?new Date(d.last_updated):null;
+  if(ts&&!isNaN(ts)){
+    const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(ts).forEach(x=>p[x.type]=x.value);
+    const yr=p.year!==String(new Date().getFullYear())?' '+p.year:'';
+    return `Last updated ${p.weekday} ${p.day} ${p.month}${yr}, ${p.hour}:${p.minute}${(p.dayPeriod||'').replace(/[\s.]/g,'').toLowerCase()}`;
+  }
+  if(d.updated)return 'Last updated '+fmt(d.updated,{weekday:'long',day:'numeric',month:'long'});
+  return '';
+}
+
 render();
 fetch('events.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
   data=j;data.events=data.events||[];
+  const st=lastUpdated(data);if(st){$('#stamp').textContent=st;$('#stamp').hidden=false}
   const cats=[...new Set(data.events.map(e=>e.category))].sort();
   $('#cat').insertAdjacentHTML('beforeend',cats.map(c=>`<option>${esc(c)}</option>`).join(''));
   const t=new Date();calMonth=new Date(t.getFullYear(),t.getMonth(),1);
