@@ -84,6 +84,11 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
 
 .stamp{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--mute);font-weight:600;font-size:15px}
 .stamp::before{content:"";width:16px;height:16px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat}
+.week{user-select:none;-webkit-user-select:none}
+.swipe-hint{display:none!important}
+@media(hover:none) and (pointer:coarse){.swipe-hint{display:inline-flex!important}}
+@media(prefers-reduced-motion:no-preference){.view.slide-l{animation:slideL .28s ease-out}.view.slide-r{animation:slideR .28s ease-out}
+@keyframes slideL{from{opacity:0;transform:translateX(40px)}}@keyframes slideR{from{opacity:0;transform:translateX(-40px)}}}
 .err{padding:40px 0;color:var(--mute)}
 [hidden]{display:none!important}
 @media(max-width:760px){.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.day{min-height:96px;padding:8px 5px;border-radius:12px}.day b{font-size:13px}.day span.n{font-size:22px}.mag{width:12px;height:12px}.cell{min-height:58px;padding:4px}.cell .ln{font-size:0;height:8px;padding:0}}
@@ -121,7 +126,7 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
     <h1 id="wk-title">This week</h1>
     <div class="meta" id="wk-meta"></div>
     <div class="week" id="wk-strip"></div>
-    <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span></div>
+    <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span><span class="swipe-hint">Swipe the week to change week ↔</span></div>
     <h2>Highlights coming up</h2>
     <div class="hls" id="wk-hls"></div>
     <h2>Day by day</h2>
@@ -132,7 +137,7 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
     <h1 id="nx-title">Next week</h1>
     <div class="meta" id="nx-meta"></div>
     <div class="week" id="nx-strip"></div>
-    <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span></div>
+    <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span><span class="swipe-hint">Swipe the week to change week ↔</span></div>
     <h2>Highlights next week</h2>
     <div class="hls" id="nx-hls"></div>
     <h2>Day by day</h2>
@@ -176,7 +181,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 let data=null,F={area:store.get('bdo-area')||'all',cat:'',free:false};
 let calMonth=null,calDay=null;
-let lastView=null;
+let lastView=null,slideDir='';
 
 const pass=e=>(F.area==='all'||e.area===F.area)&&(!F.cat||e.category===F.cat)&&(!F.free||e.free);
 const byTime=(a,b)=>(a.date+(a.start||'99')).localeCompare(b.date+(b.start||'99'));
@@ -257,7 +262,7 @@ function renderAhead(){
 function render(){
   const v=['this-week','next-week','calendar','ahead'].includes(location.hash.slice(1))?location.hash.slice(1):'this-week';
   if(lastView&&v!==lastView)window.scrollTo(0,0);lastView=v;
-  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  document.querySelectorAll('.view').forEach(s=>{s.hidden=s.id!=='v-'+v;s.classList.remove('slide-l','slide-r');if(!s.hidden&&slideDir)s.classList.add(slideDir)});slideDir='';
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!data)return;
   const W=weekOf();
@@ -272,6 +277,16 @@ $('#prev').addEventListener('click',()=>{calMonth=new Date(calMonth.getFullYear(
 $('#next').addEventListener('click',()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);calDay=null;renderCal()});
 $('#cal').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;calDay=calDay===c.dataset.day?null:c.dataset.day;renderCal();if(calDay){const t=document.getElementById('cal-'+calDay);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
 document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>el.addEventListener('click',e=>{const a=e.target.closest('[data-jump]');if(!a)return;e.preventDefault();const t=document.getElementById(a.dataset.jump);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}));
+// Swipe across a week strip: left = later (This week → Next week → Further ahead), right = earlier.
+{const order={'wk-strip':[null,'next-week'],'nx-strip':['this-week','ahead']};let sx=null,sy=0,swiped=false;
+ document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>{
+  el.addEventListener('touchstart',e=>{if(e.touches.length!==1){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;swiped=false},{passive:true});
+  el.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+    if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
+    const to=order[el.id][dx<0?1:0];swiped=true;if(!to)return;
+    slideDir=dx<0?'slide-l':'slide-r';location.hash=to;});
+  el.addEventListener('click',e=>{if(swiped){e.preventDefault();e.stopImmediatePropagation();swiped=false}},true);
+ });}
 window.addEventListener('hashchange',render);
 {const h=$('header.top'),setH=()=>document.documentElement.style.setProperty('--hdr',h.offsetHeight+'px');setH();if(window.ResizeObserver)new ResizeObserver(setH).observe(h);else addEventListener('resize',setH)}
 
