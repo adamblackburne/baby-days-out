@@ -275,27 +275,28 @@ document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>el.addEventListener
 window.addEventListener('hashchange',render);
 {const h=$('header.top'),setH=()=>document.documentElement.style.setProperty('--hdr',h.offsetHeight+'px');setH();if(window.ResizeObserver)new ResizeObserver(setH).observe(h);else addEventListener('resize',setH)}
 
-// "Last updated Monday 30 November, 8:41am" in UK time. Uses last_updated (set by each update run);
-// falls back to the date-only "updated" field if it is missing.
-function lastUpdated(d){
-  const ts=d.last_updated?new Date(d.last_updated):null;
-  if(ts&&!isNaN(ts)){
-    const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(ts).forEach(x=>p[x.type]=x.value);
-    const yr=p.year!==String(new Date().getFullYear())?' '+p.year:'';
-    return `Last updated ${p.weekday} ${p.day} ${p.month}${yr}, ${p.hour}:${p.minute}${(p.dayPeriod||'').replace(/[\s.]/g,'').toLowerCase()}`;
-  }
-  if(d.updated)return 'Last updated '+fmt(d.updated,{weekday:'long',day:'numeric',month:'long'});
-  return '';
+// "Last updated Monday 30 November, 8:41am" (UK time). The time comes from the last row in
+// run-log.md that says "events.json updated" on the same day as events.json's "updated" date,
+// so it reflects the last real data update. If the log can't be read, show the date only.
+function hm(t){const[h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')}${h<12?'am':'pm'}`}
+function lastUpdated(d,log){
+  if(!d.updated)return '';
+  let time='';
+  (log||'').split('\n').forEach(l=>{const c=l.split('|').map(x=>x.trim());
+    if(c[1]===d.updated&&/^([01]\d|2[0-3]):[0-5]\d$/.test(c[2]||'')&&/^events\.json updated/i.test(c[4]||''))time=c[2];});
+  return 'Last updated '+fmt(d.updated,{weekday:'long',day:'numeric',month:'long'})+(time?', '+hm(time):'');
 }
 
 render();
 fetch('events.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
   data=j;data.events=data.events||[];
-  const st=lastUpdated(data);if(st){$('#stamp').textContent=st;$('#stamp').hidden=false}
   const cats=[...new Set(data.events.map(e=>e.category))].sort();
   $('#cat').insertAdjacentHTML('beforeend',cats.map(c=>`<option>${esc(c)}</option>`).join(''));
   const t=new Date();calMonth=new Date(t.getFullYear(),t.getMonth(),1);
   render();
+  fetch('run-log.md',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(log=>{
+    const st=lastUpdated(data,log);if(st){$('#stamp').textContent=st;$('#stamp').hidden=false}
+  });
 }).catch(()=>{$('#err').hidden=false});
 }
 </script>
