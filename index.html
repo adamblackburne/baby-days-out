@@ -84,11 +84,15 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
 
 .stamp{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--mute);font-weight:600;font-size:15px}
 .stamp::before{content:"";width:16px;height:16px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat}
-.week{user-select:none;-webkit-user-select:none}
+.strip-vp{overflow:hidden;margin:26px 0 34px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.strip-vp .week{margin:0}
+.strip-track{position:relative;will-change:transform}
+.strip-ghost{position:absolute;top:0;width:100%;height:100%;margin:0;pointer-events:none}
+.strip-ghost.prev{left:calc(-100% - 16px)}.strip-ghost.next{left:calc(100% + 16px)}
+.ahead-panel{height:100%;background:var(--card);border-radius:16px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:16px 20px}
+.ahead-panel b{font-family:Fredoka,sans-serif;font-size:24px}.ahead-panel span{color:var(--mute);font-weight:600}
 .swipe-hint{display:none!important}
 @media(hover:none) and (pointer:coarse){.swipe-hint{display:inline-flex!important}}
-@media(prefers-reduced-motion:no-preference){.view.slide-l{animation:slideL .28s ease-out}.view.slide-r{animation:slideR .28s ease-out}
-@keyframes slideL{from{opacity:0;transform:translateX(40px)}}@keyframes slideR{from{opacity:0;transform:translateX(-40px)}}}
 .err{padding:40px 0;color:var(--mute)}
 [hidden]{display:none!important}
 @media(max-width:760px){.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.day{min-height:96px;padding:8px 5px;border-radius:12px}.day b{font-size:13px}.day span.n{font-size:22px}.mag{width:12px;height:12px}.cell{min-height:58px;padding:4px}.cell .ln{font-size:0;height:8px;padding:0}}
@@ -125,7 +129,7 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
   <section class="view" id="v-this-week" hidden>
     <h1 id="wk-title">This week</h1>
     <div class="meta" id="wk-meta"></div>
-    <div class="week" id="wk-strip"></div>
+    <div class="strip-vp"><div class="strip-track"><div class="week" id="wk-strip"></div></div></div>
     <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span><span class="swipe-hint">Swipe the week to change week ↔</span></div>
     <h2>Highlights coming up</h2>
     <div class="hls" id="wk-hls"></div>
@@ -136,7 +140,7 @@ dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 12px;margin:8px 
   <section class="view" id="v-next-week" hidden>
     <h1 id="nx-title">Next week</h1>
     <div class="meta" id="nx-meta"></div>
-    <div class="week" id="nx-strip"></div>
+    <div class="strip-vp"><div class="strip-track"><div class="week" id="nx-strip"></div></div></div>
     <div class="key"><span><i class="mag local"></i>Local (SE20 and nearby)</span><span><i class="mag central"></i>Central London</span><span><i class="mag local hl"></i>Highlight</span><span class="swipe-hint">Swipe the week to change week ↔</span></div>
     <h2>Highlights next week</h2>
     <div class="hls" id="nx-hls"></div>
@@ -181,7 +185,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 let data=null,F={area:store.get('bdo-area')||'all',cat:'',free:false};
 let calMonth=null,calDay=null;
-let lastView=null,slideDir='';
+let lastView=null,keepScroll=false;
 
 const pass=e=>(F.area==='all'||e.area===F.area)&&(!F.cat||e.category===F.cat)&&(!F.free||e.free);
 const byTime=(a,b)=>(a.date+(a.start||'99')).localeCompare(b.date+(b.start||'99'));
@@ -216,16 +220,22 @@ function grouped(list,pfx='d'){
   return Object.keys(g).sort().map(d=>`<div class="dayhead" id="${pfx}-${d}"><h3>${longDay(d)}</h3><small>${g[d].length} event${g[d].length>1?'s':''}</small></div>${g[d].sort(byTime).map(card).join('')}`).join('');
 }
 
+// The seven day tiles for a week. list = that week's events still to come, already filtered.
+function weekStrip(pfx,s,en,list){
+  const W=weekOf();
+  if(!list){const from=s<W.today?W.today:s;list=data.events.filter(e=>e.date&&e.date>=from&&e.date<=en&&pass(e)).sort(byTime)}
+  let strip='';
+  for(let i=0;i<7;i++){const k=addDays(s,i),d=D(k);const past=k<W.today;const es=past?[]:list.filter(e=>e.date===k);
+    strip+=`<a class="day${es.length?'':' empty'}${past?' past':''}" href="#${pfx==='wk'?'this-week':'next-week'}" data-jump="${pfx}-${k}"><b>${d.toLocaleDateString('en-GB',{weekday:'short'})}</b><span class="n">${d.getDate()}</span><div class="mags">${es.map(e=>`<i class="mag ${e.area}${e.highlight?' hl':''}" title="${esc(e.title)}"></i>`).join('')}</div></a>`;}
+  return strip;
+}
 function renderWeek(pfx,s,en,label,hlInWeek){
   const W=weekOf(),from=s<W.today?W.today:s;
   const all=data.events.filter(e=>e.date&&e.date>=s&&e.date<=en);
   const list=all.filter(e=>e.date>=from).filter(pass).sort(byTime);
   $('#'+pfx+'-title').textContent=label+': '+fmt(s,{day:'numeric',month:'short'})+' – '+fmt(en,{day:'numeric',month:'short',year:'numeric'});
   $('#'+pfx+'-meta').innerHTML=`<span>${list.length} event${list.length===1?'':'s'} ${pfx==='wk'?'still to come this week':'next week'}</span>`;
-  let strip='';
-  for(let i=0;i<7;i++){const k=addDays(s,i),d=D(k);const past=k<W.today;const es=past?[]:list.filter(e=>e.date===k);
-    strip+=`<a class="day${es.length?'':' empty'}${past?' past':''}" href="#${pfx==='wk'?'this-week':'next-week'}" data-jump="${pfx}-${k}"><b>${d.toLocaleDateString('en-GB',{weekday:'short'})}</b><span class="n">${d.getDate()}</span><div class="mags">${es.map(e=>`<i class="mag ${e.area}${e.highlight?' hl':''}" title="${esc(e.title)}"></i>`).join('')}</div></a>`;}
-  $('#'+pfx+'-strip').innerHTML=strip;
+  $('#'+pfx+'-strip').innerHTML=weekStrip(pfx,s,en,list);
   const hl=data.events.filter(e=>e.highlight&&e.date&&e.date>=from&&(!hlInWeek||e.date<=en)&&pass(e)).sort(byTime).slice(0,6);
   $('#'+pfx+'-hls').innerHTML=hl.length?hl.map(e=>`<div class="hl-card"><div class="when">${esc(fmt(e.date,{weekday:'short',day:'numeric',month:'short'}))}${e.start?' · '+esc(e.start):''}</div><h3>${esc(e.title)}</h3><p>${esc(e.highlight_reason||'')}<br>${esc(e.venue)}</p><a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Open event ↗</a></div>`).join(''):'<p class="empty-note">No highlights match these filters.</p>';
   $('#'+pfx+'-list').innerHTML=grouped(list,pfx);
@@ -261,8 +271,8 @@ function renderAhead(){
 
 function render(){
   const v=['this-week','next-week','calendar','ahead'].includes(location.hash.slice(1))?location.hash.slice(1):'this-week';
-  if(lastView&&v!==lastView)window.scrollTo(0,0);lastView=v;
-  document.querySelectorAll('.view').forEach(s=>{s.hidden=s.id!=='v-'+v;s.classList.remove('slide-l','slide-r');if(!s.hidden&&slideDir)s.classList.add(slideDir)});slideDir='';
+  if(lastView&&v!==lastView&&!keepScroll)window.scrollTo(0,0);lastView=v;keepScroll=false;
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(!data)return;
   const W=weekOf();
@@ -277,15 +287,46 @@ $('#prev').addEventListener('click',()=>{calMonth=new Date(calMonth.getFullYear(
 $('#next').addEventListener('click',()=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);calDay=null;renderCal()});
 $('#cal').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;calDay=calDay===c.dataset.day?null:c.dataset.day;renderCal();if(calDay){const t=document.getElementById('cal-'+calDay);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
 document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>el.addEventListener('click',e=>{const a=e.target.closest('[data-jump]');if(!a)return;e.preventDefault();const t=document.getElementById(a.dataset.jump);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}));
-// Swipe across a week strip: left = later (This week → Next week → Further ahead), right = earlier.
-{const order={'wk-strip':[null,'next-week'],'nx-strip':['this-week','ahead']};let sx=null,sy=0,swiped=false;
- document.querySelectorAll('#wk-strip,#nx-strip').forEach(el=>{
-  el.addEventListener('touchstart',e=>{if(e.touches.length!==1){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;swiped=false},{passive:true});
-  el.addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
-    if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
-    const to=order[el.id][dx<0?1:0];swiped=true;if(!to)return;
-    slideDir=dx<0?'slide-l':'slide-r';location.hash=to;});
-  el.addEventListener('click',e=>{if(swiped){e.preventDefault();e.stopImmediatePropagation();swiped=false}},true);
+// Drag the week strip sideways like a calendar: the tiles follow your finger, the neighbouring
+// week (or a "Further ahead" panel) slides in beside them, and letting go past a third of the
+// width (or flicking) snaps to it and switches tab. Otherwise it springs back.
+{const NAV={'wk-strip':{prev:null,next:'next-week'},'nx-strip':{prev:'this-week',next:'ahead'}};
+ const GAP=16,ease='transform .3s cubic-bezier(.2,.8,.2,1)';
+ const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let g=null,eatClick=false;
+ function panel(v){const W=weekOf();
+   if(v==='this-week')return `<div class="week">${weekStrip('wk',W.s,W.e)}</div>`;
+   if(v==='next-week')return `<div class="week">${weekStrip('nx',W.ns,W.ne)}</div>`;
+   const n=data.events.filter(e=>e.date&&e.date>W.ne&&pass(e)).length;
+   return `<div class="ahead-panel"><b>Further ahead →</b><span>${n} event${n===1?'':'s'} after ${esc(fmt(W.ne,{day:'numeric',month:'long'}))}</span></div>`;}
+ function clear(track){track.style.transition='none';track.style.transform='';track.querySelectorAll('.strip-ghost').forEach(x=>x.remove())}
+ function slide(track,x,done){track.style.transition=reduce()?'none':ease;track.style.transform=`translateX(${x}px)`;
+   let fired=false;const fin=()=>{if(fired)return;fired=true;track.removeEventListener('transitionend',fin);done&&done()};
+   track.addEventListener('transitionend',fin);setTimeout(fin,reduce()?0:340);}
+ document.querySelectorAll('.strip-vp').forEach(vp=>{
+  const track=vp.querySelector('.strip-track'),nav=NAV[track.querySelector('.week').id];
+  vp.addEventListener('touchstart',e=>{eatClick=false;
+    if(!data||e.touches.length!==1||g&&g.busy){g=null;return}
+    const t=e.touches[0];g={x:t.clientX,y:t.clientY,axis:null,dx:0,w:vp.clientWidth,px:t.clientX,pt:e.timeStamp,v:0};
+    track.style.transition='none';},{passive:true});
+  vp.addEventListener('touchmove',e=>{if(!g||g.busy)return;const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;
+    if(!g.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+      g.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+      if(g.axis==='x')for(const side of ['prev','next'])if(nav[side]){const el=document.createElement('div');el.className='strip-ghost '+side;el.setAttribute('aria-hidden','true');el.innerHTML=panel(nav[side]);track.appendChild(el)}}
+    if(g.axis!=='x')return;
+    e.preventDefault();
+    const dt=e.timeStamp-g.pt;if(dt>0){g.v=(t.clientX-g.px)/dt;g.px=t.clientX;g.pt=e.timeStamp}
+    g.dx=dx;const open=dx<0?nav.next:nav.prev;
+    track.style.transform=`translateX(${open?dx:dx/3}px)`;},{passive:false});
+  const end=()=>{if(!g||g.busy)return;const s=g;
+    if(s.axis!=='x'){g=null;return}
+    eatClick=true;s.busy=true;
+    const to=s.dx<0?nav.next:nav.prev,flick=Math.abs(s.v)>0.4&&Math.sign(s.v)===Math.sign(s.dx);
+    if(to&&(Math.abs(s.dx)>s.w/3||flick)){
+      slide(track,(s.dx<0?-1:1)*(s.w+GAP),()=>{keepScroll=to!=='ahead';location.hash=to;render();clear(track);g=null;});
+    }else slide(track,0,()=>{clear(track);g=null});};
+  vp.addEventListener('touchend',end);vp.addEventListener('touchcancel',end);
+  vp.addEventListener('click',e=>{if(eatClick){e.preventDefault();e.stopImmediatePropagation();eatClick=false}},true);
  });}
 window.addEventListener('hashchange',render);
 {const h=$('header.top'),setH=()=>document.documentElement.style.setProperty('--hdr',h.offsetHeight+'px');setH();if(window.ResizeObserver)new ResizeObserver(setH).observe(h);else addEventListener('resize',setH)}
