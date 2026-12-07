@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-07",
   "new_since": "2026-12-07",
-  "week_start": "2026-12-07",
+  "week_start": "2026-12-14",
   "week_end": "2026-12-20",
   "notes": "",
   "events": [
@@ -361,10 +361,10 @@
     {
       "id": "rah-baby-gospel-2026-12-08",
       "title": "Baby Gospel Christmas",
-      "organiser": "Royal Albert Hall",
+      "organiser": "Baby Broadway / Baby Gospel",
       "date": "2026-12-08",
       "start": "11:00",
-      "end": "",
+      "end": "11:45",
       "venue": "Elgar Room, Royal Albert Hall",
       "address": "Kensington Gore, London SW7 2AP",
       "area": "central",
@@ -372,16 +372,15 @@
       "age": "Babies and carers",
       "cost": "Price not confirmed",
       "free": false,
-      "booking": "Book through the Royal Albert Hall box office",
-      "url": "https://londonist.com/london/christmas-in-london/your-guide-to-christmas-2026-at-the-royal-albert-hall",
+      "booking": "Sold out · Check the organiser page for returns",
+      "url": "https://babybroadway.co.uk/events/baby-gospel-christmas-concert-royal-albert-hall/",
       "urls": [
         {
           "label": "South Ken listing",
           "url": "https://www.southkenculturequarter.com/itinerary/christmas-south-kensington/"
         }
       ],
-      "highlight": true,
-      "highlight_reason": "A baby concert in the Royal Albert Hall's intimate Elgar Room.",
+      "highlight": false,
       "added": "2026-11-23"
     },
     {
@@ -570,10 +569,10 @@
     {
       "id": "rah-baby-broadway-2026-12-09",
       "title": "Baby Broadway Christmas",
-      "organiser": "Royal Albert Hall",
+      "organiser": "Baby Broadway / Baby Gospel",
       "date": "2026-12-09",
       "start": "11:00",
-      "end": "",
+      "end": "11:45",
       "venue": "Elgar Room, Royal Albert Hall",
       "address": "Kensington Gore, London SW7 2AP",
       "area": "central",
@@ -581,16 +580,15 @@
       "age": "Babies and carers",
       "cost": "Price not confirmed",
       "free": false,
-      "booking": "Book through the Royal Albert Hall box office",
-      "url": "https://londonist.com/london/christmas-in-london/your-guide-to-christmas-2026-at-the-royal-albert-hall",
+      "booking": "Sold out · Check the organiser page for returns",
+      "url": "https://babybroadway.co.uk/events/baby-broadway-christmas-concert-royal-albert-hall/",
       "urls": [
         {
           "label": "South Ken listing",
           "url": "https://www.southkenculturequarter.com/itinerary/christmas-south-kensington/"
         }
       ],
-      "highlight": true,
-      "highlight_reason": "Show tunes for babies in the Royal Albert Hall's Elgar Room.",
+      "highlight": false,
       "added": "2026-11-23"
     },
     {
@@ -672,8 +670,9 @@
       "free": false,
       "booking": "Book online; door tickets subject to availability",
       "url": "https://babybroadway.co.uk/events/baby-gospel-christmas-concert-crystal-palace/",
-      "highlight": false,
-      "added": "2026-12-03"
+      "highlight": true,
+      "added": "2026-12-03",
+      "highlight_reason": "Live gospel Christmas concert for babies, just up the hill in Crystal Palace."
     },
     {
       "id": "baby-sensory-newborn-brown-green-2026-12-10",
@@ -784,10 +783,16 @@
       "age": "Newborns upwards",
       "cost": "£14 per adult; children free",
       "free": false,
-      "booking": "Book online",
+      "booking": "Sold out · Check the organiser page for returns",
       "url": "https://actorschurch.org/whatson/baby-broadway-christmas-concert1/",
       "highlight": false,
-      "added": "2026-11-23"
+      "added": "2026-11-23",
+      "urls": [
+        {
+          "label": "Baby Broadway listing",
+          "url": "https://babybroadway.co.uk/events/baby-broadway-christmas-family-concert-covent-garden-7-785/"
+        }
+      ]
     },
     {
       "id": "faber-fox-mummy-writes-2026-12-10",
@@ -823,7 +828,7 @@
       "cost": "Price not confirmed",
       "free": false,
       "booking": "Book via Baby Broadway",
-      "url": "https://babybroadway.co.uk/events/",
+      "url": "https://babybroadway.co.uk/events/baby-broadway-christmas-family-concert-concert-poplar-4/",
       "highlight": false,
       "added": "2026-12-07"
     },
@@ -1211,8 +1216,8 @@
         }
       ],
       "highlight": true,
-      "highlight_reason": "Live classical Christmas concert for babies, a short hop from Penge; crying and feeding expected.",
-      "added": "2026-11-23"
+      "added": "2026-11-23",
+      "highlight_reason": "Live classical Christmas concert, a short hop from Penge; crying and feeding expected."
     },
     {
       "id": "barbican-pb-2026-12-14",
@@ -1292,9 +1297,10 @@
       "cost": "£5",
       "free": false,
       "booking": "Book in advance · Festive family event",
-      "url": "https://www.happity.co.uk/it-takes-a-village-crystal-palace",
-      "highlight": false,
-      "added": "2026-12-03"
+      "url": "https://www.happity.co.uk/schedules/it-takes-a-village-crystal-palace-london-st-hugh-s-community-centre-it-takes-a-festive-village-family-event",
+      "highlight": true,
+      "added": "2026-12-03",
+      "highlight_reason": "Friendly festive get-together for local parents and babies in Anerley."
     },
     {
       "id": "creative-creatures-horniman-2026-12-15",
@@ -1867,10 +1873,17 @@
       "age": "Babies under 15 months",
       "cost": "£13.50",
       "free": false,
-      "booking": "Book via Royal Albert Hall",
+      "booking": "Two shows: 10:30 and 13:30 · Book via Royal Albert Hall",
       "url": "https://www.royalalberthall.com/tickets/events/2026/bring-your-own-baby",
-      "highlight": false,
-      "added": "2026-12-07"
+      "highlight": true,
+      "added": "2026-12-07",
+      "urls": [
+        {
+          "label": "South Ken listing",
+          "url": "https://www.southkenculturequarter.com/event/bring-your-own-baby/"
+        }
+      ],
+      "highlight_reason": "Stand-up comedy at the Royal Albert Hall where babies are welcome in the room."
     },
     {
       "id": "foxtots-honor-oak-xmas-2026-12-18-1045",
@@ -1926,25 +1939,6 @@
       "free": false,
       "booking": "Book on Happity · Waiting list only",
       "url": "https://www.happity.co.uk/schedules/foxtots-baby-toddler-music-group-london-honor-oak-pub-the-lounge-christmas-special-2024",
-      "highlight": false,
-      "added": "2026-12-07"
-    },
-    {
-      "id": "byob-rah-2026-12-18-1330",
-      "title": "Bring Your Own Baby Comedy",
-      "organiser": "Bring Your Own Baby Comedy",
-      "date": "2026-12-18",
-      "start": "13:30",
-      "end": "14:45",
-      "venue": "Elgar Room, Royal Albert Hall",
-      "address": "Kensington Gore, London SW7 2AP",
-      "area": "central",
-      "category": "Comedy",
-      "age": "Babies under 15 months",
-      "cost": "£13.50",
-      "free": false,
-      "booking": "Book via Royal Albert Hall",
-      "url": "https://www.byobcomedy.com/",
       "highlight": false,
       "added": "2026-12-07"
     },
