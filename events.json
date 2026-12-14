@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-14",
   "new_since": "2026-12-14",
-  "week_start": "2026-12-14",
+  "week_start": "2026-12-21",
   "week_end": "2026-12-27",
   "notes": "",
   "events": [
@@ -1232,8 +1232,9 @@
       "free": false,
       "booking": "Book in advance · Last few tickets",
       "url": "https://www.bachtobaby.com/sydenham-music-concerts-for-baby-and-family",
-      "highlight": false,
-      "added": "2026-12-10"
+      "highlight": true,
+      "added": "2026-12-10",
+      "highlight_reason": "Live classical Christmas concert for babies in a Sydenham church, a short hop from Penge."
     },
     {
       "id": "baby-sensory-upper-norwood-2026-12-22-1120",
