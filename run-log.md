@@ -16,3 +16,4 @@ One line per scheduled run (newest at the bottom). Times are UK time.
 | 2026-12-10 | 08:41 | Thursday | events.json updated | validate.py OK | 3 | 0 | 0 | none |
 | 2026-12-14 | 07:51 | Monday | events.json updated | validate.py OK | 9 | 2 | 29 | none |
 | 2026-12-14 | 08:40 | Monday | events.json updated | validate.py OK | 0 | 1 | 0 | pending |
+| 2026-12-17 | 07:52 | Thursday | events.json updated | validate.py OK | 8 | 2 | 24 | none |
