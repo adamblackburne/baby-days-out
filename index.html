@@ -46,7 +46,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chip.clear{border:0;padding:0 8px;text-decoration:underline}
 .hero{margin-top:14px;border-radius:20px;background:var(--sun);color:var(--dark);display:flex;align-items:flex-start}
-.hero .open{flex:1;border:0;background:none;text-align:left;padding:16px 0 16px 18px;display:flex;flex-direction:column;gap:5px}
+.hero .open{flex:1;overflow-wrap:anywhere;border:0;background:none;text-align:left;padding:16px 0 16px 18px;display:flex;flex-direction:column;gap:5px}
 .hero .f{font-size:21px;line-height:1.2}.hero b{font-size:15px;font-weight:800}
 .hero .heart{margin:8px 8px 0 0;border-radius:50%;background:#fff;--heart:#c9371c}
 .hero .badge{background:#fff;color:#4a3500}
@@ -157,8 +157,10 @@ const things=n=>n?n+(n===1?' thing on':' things on'):'Nothing on';
 // Postcode areas that clearly mean one place. Any other postcode shows the venue name instead.
 const PLACES={BR1:'Bromley',BR2:'Bromley',BR3:'Beckenham',BR4:'West Wickham',CR0:'Croydon',E15:'Stratford',EC2Y:'Barbican',N1:'Islington',N5:'Highbury',SE3:'Blackheath',SE4:'Brockley',SE5:'Camberwell',SE6:'Catford',SE8:'Deptford',SE9:'Eltham',SE10:'Greenwich',SE13:'Lewisham',SE14:'New Cross',SE15:'Peckham',SE16:'Rotherhithe',SE18:'Woolwich',SE19:'Crystal Palace',SE20:'Penge',SE21:'Dulwich',SE22:'East Dulwich',SE23:'Forest Hill',SE24:'Herne Hill',SE25:'South Norwood',SE26:'Sydenham',SE27:'West Norwood',SW1V:'Pimlico',SW2:'Brixton',SW4:'Clapham',SW7:'South Kensington',SW9:'Brixton',SW11:'Battersea',SW12:'Balham',SW16:'Streatham',SW17:'Tooting',W11:'Notting Hill',WC2B:'Covent Garden',WC2E:'Covent Garden'};
 function place(e){
-  const m=/\b([A-Z]{1,2}\d{1,2}[A-Z]?) \d[A-Z]{2}\b/.exec(e.address||'');
-  return m?(PLACES[m[1]]||e.venue)+', '+m[1]:e.venue;
+  const a=e.address||'';
+  if(/Crystal Palace Park/i.test(a))return 'Crystal Palace Park';
+  const m=/\b([A-Z]{1,2}\d{1,2}[A-Z]?) \d[A-Z]{2}\b/.exec(a);
+  return m?(m[1]==='SE20'&&/Anerley/i.test(a)?'Anerley':PLACES[m[1]]||e.venue)+', '+m[1]:e.venue;
 }
 // A short price for the list. The full wording is always in the details.
 function price(e){
@@ -167,20 +169,20 @@ function price(e){
   if(m)return 'From £'+m[1];
   m=/^£(\d+(?:\.\d+)?) per adult(.*)$/.exec(plain);
   if(m&&!m[2].includes('£'))return '£'+m[1]+' adult'+(/(bab|child|under-\d+s)[^;,]*free/i.test(m[2])&&!/month/i.test(m[2])?', baby free':'');
-  return plain.length<=36?plain:plain.split(/[;,]/)[0].trim();
+  return plain==='Paid'?'Price in details':plain.length<=36?plain:plain.split(/[;,]/)[0].trim();
 }
-// Start times: the main one, plus any in the booking note ("Also 11:30–12:15", "Sessions at 10:05, 11:20…").
+// Start times: the main one, plus any in the booking note ("Also 11:30–12:15", "Sessions at 10:05, 11:20…", "Two shows: 10:30 and 13:30").
 function starts(e){
   if(!e.start)return [];
-  const more=(e.booking||'').split(/[·;]/).filter(p=>/\b(also|sessions?)\b/i.test(p)&&!/sold out/i.test(p))
+  const more=(e.booking||'').split(/[·;]/).filter(p=>/\b(also|sessions?|shows?)\b/i.test(p)&&!/sold out/i.test(p))
     .flatMap(p=>p.replace(/\s*[–-]\s*\d{1,2}:\d\d/g,'').match(/\b\d{1,2}:\d\d\b/g)||[]).map(t=>t.padStart(5,'0'));
   return [...new Set([e.start,...more])].sort();
 }
 function prepare(e){
   const b=e.booking||'',at=starts(e),len=e.start&&e.end?mins(e.end)-mins(e.start):60;
+  const last=at.length?at[at.length-1]:'',done=!last?1440:e.end>last?mins(e.end):mins(last)+Math.max(len,0);
   return {...e,near:e.area==='local',at,place:place(e),price:price(e),
-    sold:/^sold out/i.test(b),few:/\blast few\b/i.test(b),wait:/waiting list only/i.test(b),
-    done:at.length?mins(at[at.length-1])+Math.max(len,0):1440};
+    sold:/^sold out/i.test(b),few:/\blast few\b/i.test(b),fast:/\bselling fast\b/i.test(b),wait:/waiting list/i.test(b),done};
 }
 const finished=e=>e.date<today()||(e.date===today()&&e.done<=mins(clock()));
 const byTime=(a,b)=>(a.date+(a.start||'99')).localeCompare(b.date+(b.start||'99'));
@@ -193,7 +195,7 @@ const wide=matchMedia('(min-width:900px)');
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastDate=today(),cats=[];
 
-const TESTS={near:e=>e.near,free:e=>e.free,am:e=>e.at.some(t=>t<'12:00'),pm:e=>e.at.some(t=>t>='12:00')};
+const TESTS={near:e=>e.near,free:e=>e.free,am:e=>e.at.some(t=>t<'12:00'),pm:e=>e.at.some(t=>t>='12:00')||e.end>='13:30'};
 const pass=e=>{const on=[...S.f],types=on.filter(k=>!TESTS[k]);return on.every(k=>!TESTS[k]||TESTS[k](e))&&(!types.length||types.includes(e.category))};
 const live=()=>events.filter(e=>e.date&&!finished(e));
 const onDay=d=>live().filter(e=>e.date===d&&pass(e));
@@ -205,7 +207,7 @@ const find=id=>events&&events.find(e=>e.id===id);
 // ---- Pieces of HTML
 const icon=(p,n=22,c='')=>`<svg class="${c}" aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24"><path d="${p}"/></svg>`;
 const I={heart:'M12 20.5C5 15.6 2.8 12.2 2.8 8.8A4.9 4.9 0 0 1 12 6.6a4.9 4.9 0 0 1 9.2 2.2c0 3.4-2.2 6.8-9.2 11.7z',list:'M4 6h16M4 12h16M4 18h10',close:'M5 5l14 14M19 5L5 19',next:'M5 12h14M13 6l6 6-6 6',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',cal:'M6.500 5h11a3 3 0 0 1 3 3v9.500a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM3.500 10h17M8 2.800v3.700M16 2.800v3.700'};
-const badges=e=>e.few&&!e.sold?'<span class="badge">Last few tickets</span>':e.wait?'<span class="badge">Waiting list</span>':'';
+const badges=e=>e.sold?'':e.few?'<span class="badge">Last few tickets</span>':e.fast?'<span class="badge">Selling fast</span>':e.wait?'<span class="badge">Waiting list</span>':'';
 const more=e=>e.at.length>1?e.at.length+' sessions':'';
 const heart=e=>{const on=savedIds.has(e.id);return `<button type="button" class="heart" data-save="${esc(e.id)}" aria-pressed="${on}" aria-label="Save ${esc(e.title)}">${icon(I.heart,22,'hrt')}</button>`};
 const row=e=>`<article class="row${e.sold?' sold':''}"><button type="button" class="open" data-open="${esc(e.id)}">
