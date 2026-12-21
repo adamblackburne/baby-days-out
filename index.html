@@ -111,7 +111,7 @@ dialog::backdrop{background:rgba(20,22,42,.55)}
   .key{margin-top:18px;display:flex;gap:18px;font-size:14px;color:var(--mute)}
   #toast{bottom:32px}
 }
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--far)}.dot.near{background:var(--near)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--far)}.dot.penge{background:var(--near)}.dot.other{background:none;border:2px solid var(--mute)}
 </style>
 </head>
 <body>
@@ -162,6 +162,15 @@ function place(e){
   const m=/\b([A-Z]{1,2}\d{1,2}[A-Z]?) \d[A-Z]{2}\b/.exec(a);
   return m?(m[1]==='SE20'&&/Anerley/i.test(a)?'Anerley':PLACES[m[1]]||e.venue)+', '+m[1]:e.venue;
 }
+// "Around Penge" is every event marked local. The rest is split by postcode, because events.json marks
+// everything else as central, including Greenwich, Woolwich and Stratford. These postcodes are roughly Tube zone 1.
+const CENTRAL=/\b(EC\d[A-Z]?|WC\d[A-Z]?|W1[A-Z]?|W2|W8|W11|SW1[A-Z]?|SW3|SW5|SW7|SE1|SE11|E1|E1W|N1|N1C|NW1) \d[A-Z]{2}\b/;
+const ZONES=[['penge','Around Penge'],['central','Central London'],['other','Elsewhere in London']];
+function zone(e){
+  if(e.area==='local')return 'penge';
+  const a=e.address||'';
+  return CENTRAL.test(a)||!/\b[A-Z]{1,2}\d{1,2}[A-Z]? \d[A-Z]{2}\b/.test(a)?'central':'other';
+}
 // A short price for the list. The full wording is always in the details.
 function price(e){
   const c=(e.cost||'').trim(),plain=c.replace(/\s*\([^)]*\)/g,'').trim();
@@ -181,21 +190,22 @@ function starts(e){
 function prepare(e){
   const b=e.booking||'',at=starts(e),len=e.start&&e.end?mins(e.end)-mins(e.start):60;
   const last=at.length?at[at.length-1]:'',done=!last?1440:e.end>last?mins(e.end):mins(last)+Math.max(len,0);
-  return {...e,near:e.area==='local',at,place:place(e),price:price(e),
+  return {...e,near:e.area==='local',zone:zone(e),at,place:place(e),price:price(e),
     sold:/^sold out/i.test(b),few:/\blast few\b/i.test(b),fast:/\bselling fast\b/i.test(b),wait:/waiting list/i.test(b),done};
 }
 const finished=e=>e.date<today()||(e.date===today()&&e.done<=mins(clock()));
 const byTime=(a,b)=>(a.date+(a.start||'99')).localeCompare(b.date+(b.start||'99'));
 
-// ---- State
+// ---- State. Only one of each pair can be on at a time.
+const PAIRS={penge:'central',central:'penge',am:'pm',pm:'am'};
 let events=null,failed=false,savedIds=new Set();
 try{savedIds=new Set(JSON.parse(store.get('bdo-saved')||'[]'))}catch(e){}
-const S={tab:'on',day:null,week:0,open:null,f:new Set(store.get('bdo-area')==='local'?['near']:[])};
+const S={tab:'on',day:null,week:0,open:null,f:new Set({local:['penge'],central:['central']}[store.get('bdo-area')]||[])};
 const wide=matchMedia('(min-width:900px)');
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastDate=today(),cats=[];
 
-const TESTS={near:e=>e.near,free:e=>e.free,am:e=>e.at.some(t=>t<'12:00'),pm:e=>e.at.some(t=>t>='12:00')||e.end>='13:30'};
+const TESTS={penge:e=>e.zone==='penge',central:e=>e.zone==='central',free:e=>e.free,am:e=>e.at.some(t=>t<'12:00'),pm:e=>e.at.some(t=>t>='12:00')||e.end>='13:30'};
 const pass=e=>{const on=[...S.f],types=on.filter(k=>!TESTS[k]);return on.every(k=>!TESTS[k]||TESTS[k](e))&&(!types.length||types.includes(e.category))};
 const live=()=>events.filter(e=>e.date&&!finished(e));
 const onDay=d=>live().filter(e=>e.date===d&&pass(e));
@@ -256,7 +266,7 @@ function draw(){
     const chip=(k,l)=>`<button type="button" class="chip" data-f="${esc(k)}" aria-pressed="${S.f.has(k)}">${esc(l)}</button>`;
     const n=gap(today(),lastDay())+1;
     $('#stick').innerHTML=(W?'':`<nav class="strip" aria-label="Days">${Array.from({length:n},(_,i)=>tile(add(today(),i))).join('')}</nav>`)
-      +`<div class="chips" role="group" aria-label="Filters">${S.f.size?'<button type="button" class="chip clear" data-act="clear">Clear</button>':''}${chip('near','Near home')}${chip('free','Free')}${chip('am','Morning')}${chip('pm','Afternoon')}${cats.map(c=>chip(c,c)).join('')}</div>`;
+      +`<div class="chips" role="group" aria-label="Filters">${S.f.size>1?'<button type="button" class="chip clear" data-act="clear">Clear</button>':''}${chip('penge','Around Penge')}${chip('central','Central London')}${chip('free','Free')}${chip('am','Morning')}${chip('pm','Afternoon')}${cats.map(c=>chip(c,c)).join('')}</div>`;
     if($('.strip'))$('.strip').scrollLeft=keep[0];$('.chips').scrollLeft=keep[1];
   }
   $('#main').innerHTML=!on?drawSaved(saved):W?drawWeek(ws):drawDay();
@@ -272,17 +282,17 @@ function drawDay(){
     const all=live().some(e=>e.date===S.day),was=S.day===today()&&events.some(e=>e.date===S.day);
     h+=`<div class="box"><h2>${all?'Nothing matches on this day':S.day.endsWith('-12-25')?'Nothing listed on Christmas Day':was?'Nothing more today':'Nothing listed on this day'}</h2>${all?'<button type="button" class="btn" data-act="clear">Clear filters</button>':''}</div>`;
   }
-  h+=section('Near home',rest.filter(e=>e.near))+section('Further out',rest.filter(e=>!e.near))+section('Sold out',list.filter(e=>e.sold));
+  h+=ZONES.map(([k,l])=>section(l,rest.filter(e=>e.zone===k))).join('')+section('Sold out',list.filter(e=>e.sold));
   const nx=nextDay(add(S.day,1));
   return h+(nx?`<button type="button" class="next" data-day="${nx}"><span><span class="f">Next: ${midDay(nx)}</span><span class="mute">${things(count(nx))}</span></span>${icon(I.next)}</button>`:'');
 }
 function nextDay(from){const end=lastDay();for(let d=from;d<=end;d=add(d,1))if(count(d))return d;return null}
 function drawWeek(ws){
-  const card=e=>`<button type="button" class="wk${e.sold?' sold':''}" data-open="${esc(e.id)}" aria-pressed="${e.id===S.open}"><span class="f"><i class="dot${e.near?' near':''}"></i>${esc(e.start||'Time tbc')}</span><span class="f">${esc(e.title)}</span><span class="mute">${esc(e.place)}</span><b>${esc(e.price)}</b>${more(e)?`<span class="mute">${more(e)}</span>`:''}${e.highlight&&!e.sold?'<span class="badge star">Top pick</span>':''}${e.sold?'<b>Sold out</b>':badges(e)}${savedIds.has(e.id)?'<b>♥ Saved</b>':''}</button>`;
+  const card=e=>`<button type="button" class="wk${e.sold?' sold':''}" data-open="${esc(e.id)}" aria-pressed="${e.id===S.open}"><span class="f"><i class="dot ${e.zone}"></i>${esc(e.start||'Time tbc')}</span><span class="f">${esc(e.title)}</span><span class="mute">${esc(e.place)}</span><b>${esc(e.price)}</b>${more(e)?`<span class="mute">${more(e)}</span>`:''}${e.highlight&&!e.sold?'<span class="badge star">Top pick</span>':''}${e.sold?'<b>Sold out</b>':badges(e)}${savedIds.has(e.id)?'<b>♥ Saved</b>':''}</button>`;
   const rank=e=>e.sold?2:e.highlight?0:1;
   return `<div class="week">${Array.from({length:7},(_,i)=>{const d=add(ws,i),l=onDay(d).sort((a,b)=>rank(a)-rank(b)||byTime(a,b));
     return `<section><h2${d===today()?' class="now"':''}>${dayName(d)}<small>${fmt(d,{day:'numeric',month:'short'})}</small></h2>${l.map(card).join('')||`<p class="mute">${S.f.size?'No matches':'Nothing listed'}</p>`}</section>`}).join('')}</div>
-    <p class="key"><span><i class="dot near"></i>Near home</span><span><i class="dot"></i>Further out</span></p>`;
+    <p class="key">${ZONES.map(([k,l])=>`<span><i class="dot ${k}"></i>${l}</span>`).join('')}</p>`;
 }
 function drawSaved(list){
   if(!list.length)return '<div class="box"><h2>Nothing saved yet</h2><p>Tap the heart on anything you like. It stays here until the day has passed.</p><button type="button" class="btn main" data-tab="on">See what’s on</button></div>';
@@ -340,8 +350,8 @@ document.addEventListener('click',ev=>{
   else if(d.tab){S.tab=d.tab;draw();scrollTo(0,0)}
   else if(d.week){S.week=Math.max(0,S.week+Number(d.week));draw()}
   else if(d.f){
-    if(S.f.has(d.f))S.f.delete(d.f);else{S.f.add(d.f);if(d.f==='am')S.f.delete('pm');if(d.f==='pm')S.f.delete('am')}
-    if(d.f==='near')store.set('bdo-area',S.f.has('near')?'local':'all');
+    if(S.f.has(d.f))S.f.delete(d.f);else{S.f.add(d.f);S.f.delete(PAIRS[d.f])}
+    if(d.f==='penge'||d.f==='central')store.set('bdo-area',S.f.has('penge')?'local':S.f.has('central')?'central':'all');
     draw();[...document.querySelectorAll('[data-f]')].find(x=>x.dataset.f===d.f)?.focus({preventScroll:true});
   }
   else if(d.act==='clear'){S.f.clear();store.set('bdo-area','all');draw()}
