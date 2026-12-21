@@ -16,7 +16,7 @@ The same check runs on GitHub for every push and pull request that touches `even
 ## The two designs
 
 - `index.html` is the current design.
-- `classic.html` is the design before it, unchanged. It reads the same `events.json`, so it stays up to date. The "Use the old design" link at the bottom of the site opens it.
+- `classic.html` is the design before it, unchanged. It reads the same `events.json`, so it stays up to date. Nothing on the site links to it. Open it at `/classic.html`.
 
 To make the old design the main page again, run this and commit the result:
 
