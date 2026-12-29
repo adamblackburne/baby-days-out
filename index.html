@@ -63,6 +63,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:
 .sec{padding-top:12px;scroll-margin-top:calc(74px + env(safe-area-inset-top));break-inside:avoid}
 .sec h2{padding:4px 0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .sec h2 small{flex:none;font:700 14px Nunito,sans-serif;color:var(--mute)}
+/* Space after the last day of the week, so that its heading can also reach the top. */
+@media(max-width:899px){.wl .sec:last-child{min-height:calc(100vh - 225px)}}
 .row{display:flex;border-bottom:1px solid var(--line)}
 .row .open{flex:1;display:flex;text-align:left;background:none;border:0;padding:0;min-height:50px}
 .row .t{flex:0 0 58px;display:grid;place-items:center;text-align:center;font-size:15px;line-height:1.1}
@@ -325,11 +327,8 @@ function markDay(){
   if(wide.matches)day=today();
   else if(heldDay)day=heldDay;
   else{
-    // The day being read is the last one to start above a line just under the bar. Near the end of the page
-    // the line moves down the screen, so that short days at the end of the week get their turn.
-    const under=bar.getBoundingClientRect().bottom,room=innerHeight-under,max=document.documentElement.scrollHeight-innerHeight;
-    const tail=Math.min(room,max),left=Math.max(0,max-scrollY);
-    const y=under+24+(tail>0?room*Math.max(0,1-left/tail):0);
+    // The day being read is the last one whose heading has reached the bar at the top.
+    const y=bar.getBoundingClientRect().bottom+6;
     day=(days.filter(s=>s.getBoundingClientRect().top<=y).pop()||days[0]).id.slice(1);
   }
   bar.querySelectorAll('[data-day]').forEach(b=>{const on=b.dataset.day===day;b.classList.toggle('now',on);on?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')});
