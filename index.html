@@ -43,10 +43,13 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:
 .key button{min-height:44px;padding:4px 9px;border:0;border-radius:12px;font-weight:800;font-size:14px;line-height:1.15;text-align:left}
 .key b{display:block;font-family:Fredoka,Nunito,sans-serif;font-weight:600}
 .key.one [aria-pressed=false]{opacity:.45}
-.jump{position:sticky;top:0;z-index:3;background:var(--bg);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 -8px;padding:calc(4px + env(safe-area-inset-top)) 0 6px}
+.jump{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -8px;padding:calc(4px + env(safe-area-inset-top)) 0 6px}
+.jump::-webkit-scrollbar{display:none}
+.jump>div{flex:0 0 100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;scroll-snap-align:start;scroll-snap-stop:always}
+.jump :focus-visible{outline-offset:-3px}
 .jump button{border:0;border-radius:12px;background:var(--card);min-height:62px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:700;line-height:1.15}
 .jump b{font:600 18px/1.1 Fredoka,Nunito,sans-serif}
-.jump .now{background:var(--ink);color:var(--bg)}.jump button:disabled{opacity:.4;cursor:default}
+.jump .tod{box-shadow:inset 0 0 0 2px var(--ink)}.jump .now{background:var(--ink);color:var(--bg)}.jump button:disabled{opacity:.4;cursor:default}
 .pips{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:4px;width:34px}
 .pips i{width:5px;height:5px;border-radius:50%}.pips .penge{background:var(--near)}.jump .now .penge{background:light-dark(#ff7a60,#e8553a)}.jump .now .central{background:light-dark(#98a0ff,#3b45c4)}
 .d{flex:0 0 52px;border:0;border-radius:14px;padding:7px 0 6px;background:var(--card);display:flex;flex-direction:column;align-items:center;line-height:1.3}
@@ -256,7 +259,8 @@ function details(e){
 }
 
 // ---- Drawing the page
-function draw(){
+// keepBar leaves the week bar in place, so that it can finish sliding.
+function draw(keepBar){
   if(!events){if(failed)$('#main').innerHTML='<div class="box"><h2>The events did not load</h2><p>Check your connection, then try again.</p><button type="button" class="btn main" data-act="reload">Try again</button></div>';return}
   const on=S.tab==='on',saved=savedList().sort(byTime);
   const tab=(k,l,p)=>`<button type="button" data-tab="${k}"${S.tab===k?' aria-current="page"':''}><i>${icon(p,21)}</i>${l}</button>`;
@@ -276,16 +280,67 @@ function draw(){
       +`<div class="chips" role="group" aria-label="Filters">${S.f.size>1?'<button type="button" class="chip clear" data-act="clear">Clear</button>':''}${chip('free','Free')}${chip('am','Morning')}${chip('pm','Afternoon')}${cats.map(c=>chip(c,c)).join('')}</div>`;
     $('.chips').scrollLeft=keep;
   }
-  $('#main').innerHTML=on?drawWeek():drawSaved(saved);
+  if(on&&keepBar&&$('.jump'))$('.wl').innerHTML=drawDays();
+  else $('#main').innerHTML=on?drawBar()+`<div class="wl">${drawDays()}</div>`:drawSaved(saved);
+  if(on){showWeek(keepBar);markDay()}
   const e=find(S.open);
   $('#side').innerHTML=e?details(e):'<div class="det"><h2>Pick something</h2><p>Choose an event to see the cost, the address and how to book.</p></div>';
 }
-function drawWeek(){
-  const days=Array.from({length:7},(_,i)=>add(S.week,i));
-  return `<nav class="jump" aria-label="Jump to a day">${days.map(d=>`<button type="button" class="${d===today()?'now':''}" data-day="${d}" aria-label="${longDay(d)}, ${things(count(d))}"${d<today()?' disabled':''}>${d===today()?'Today':fmt(d,{weekday:'short'})}<b>${D(d).getDate()}</b><span class="pips">${onDay(d).filter(e=>!e.sold).sort(byTime).map(e=>`<i class="${e.zone}"></i>`).join('')}</span></button>`).join('')}</nav>
-    <div class="wl">${days.filter(d=>d>=today()).map(d=>{const l=onDay(d).sort(byTime);
-      return section(d,l,l.length?count(d)||'Sold out':S.f.size&&live().some(e=>e.date===d)?'No matches':d===today()&&events.some(e=>e.date===d)?'Nothing more today':'Nothing listed')}).join('')}</div>`;
+const weekDays=w=>Array.from({length:7},(_,i)=>add(w,i));
+// The bar holds every week side by side. It snaps to one week at a time.
+function drawBar(){
+  const day=d=>`<button type="button" class="${d===today()?'tod':''}" data-day="${d}" aria-label="${longDay(d)}, ${things(count(d))}"${d<today()?' disabled':''}>${d===today()?'Today':fmt(d,{weekday:'short'})}<b>${D(d).getDate()}</b><span class="pips">${onDay(d).filter(e=>!e.sold).sort(byTime).map(e=>`<i class="${e.zone}"></i>`).join('')}</span></button>`;
+  let h='';for(let w=monday(today());w<=monday(lastDay());w=add(w,7))h+=`<div data-bar="${w}">${weekDays(w).map(day).join('')}</div>`;
+  return `<nav class="jump" aria-label="Jump to a day">${h}</nav>`;
 }
+function drawDays(){
+  return weekDays(S.week).filter(d=>d>=today()).map(d=>{const l=onDay(d).sort(byTime);
+    return section(d,l,l.length?count(d)||'Sold out':S.f.size&&live().some(e=>e.date===d)?'No matches':d===today()&&events.some(e=>e.date===d)?'Nothing more today':'Nothing listed')}).join('');
+}
+
+// ---- The week bar: swipe it to change week, and it marks the day being read
+let touching=false,settleT,heldDay=null;
+function showWeek(slide){
+  const bar=$('.jump');if(!bar)return;
+  [...bar.children].forEach(w=>{w.inert=w.dataset.bar!==S.week;if(!w.inert)bar.scrollTo({left:w.offsetLeft-bar.firstChild.offsetLeft,behavior:slide&&!calm()?'smooth':'auto'})});
+}
+function changeWeek(w){
+  // If the list is scrolled down, go to the top of the new week and leave the bar where it is.
+  S.week=w;heldDay=null;draw(true);
+  const y=$('#main').getBoundingClientRect().top+scrollY;if(scrollY>y)scrollTo(0,y);
+  markDay();
+}
+function settle(){
+  clearTimeout(settleT);
+  settleT=setTimeout(()=>{
+    const bar=$('.jump');if(!bar||touching)return;
+    const w=bar.children[Math.round(bar.scrollLeft/(bar.clientWidth+8))];
+    if(w&&w.dataset.bar!==S.week)changeWeek(w.dataset.bar);
+  },110);
+}
+function markDay(){
+  const bar=$('.jump'),days=[...document.querySelectorAll('.wl .sec')];if(!bar||!days.length)return;
+  let day;
+  // On a computer several days sit side by side, so the bar marks today only.
+  if(wide.matches)day=today();
+  else if(heldDay)day=heldDay;
+  else{
+    // The day being read is the last one to start above a line just under the bar. Near the end of the page
+    // the line moves down the screen, so that short days at the end of the week get their turn.
+    const under=bar.getBoundingClientRect().bottom,room=innerHeight-under,max=document.documentElement.scrollHeight-innerHeight;
+    const tail=Math.min(room,max),left=Math.max(0,max-scrollY);
+    const y=under+24+(tail>0?room*Math.max(0,1-left/tail):0);
+    day=(days.filter(s=>s.getBoundingClientRect().top<=y).pop()||days[0]).id.slice(1);
+  }
+  bar.querySelectorAll('[data-day]').forEach(b=>{const on=b.dataset.day===day;b.classList.toggle('now',on);on?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')});
+}
+document.addEventListener('scroll',ev=>{if(ev.target===document)markDay();else if(ev.target.matches?.('.jump'))settle()},{capture:true,passive:true});
+document.addEventListener('touchstart',ev=>{touching=!!ev.target.closest?.('.jump')},{passive:true});
+['touchend','touchcancel'].forEach(t=>document.addEventListener(t,ev=>{if(!ev.touches.length&&touching){touching=false;settle()}},{passive:true}));
+// A tapped day stays marked until the next scroll by hand.
+['touchmove','wheel','keydown'].forEach(t=>document.addEventListener(t,()=>{heldDay=null},{passive:true}));
+addEventListener('resize',()=>{if(events&&S.tab==='on'){showWeek();markDay()}});
+
 function drawSaved(list){
   if(!list.length)return '<div class="box"><h2>Nothing saved yet</h2><p>Tap the heart on anything you like. It stays here until the day has passed.</p><button type="button" class="btn main" data-tab="on">See what’s on</button></div>';
   return `<div class="saved"><button type="button" class="btn main" style="margin-top:14px" data-act="sharelist">Share this list</button>${[...new Set(list.map(e=>e.date))].map(d=>section(d,list.filter(e=>e.date===d),'')).join('')}</div>`;
@@ -304,7 +359,7 @@ function showMonth(){
   showSheet(`<div class="det"><div class="top"><h2>Pick a date</h2><button type="button" class="x" data-act="close" aria-label="Close">${icon(I.close,20)}</button></div><p class="mute">The small number shows how many things are on.</p></div><div class="month">${Array.from({length:n},(_,i)=>{const d=add(start,i);return tile(d,d<today())}).join('')}</div>`,'Pick a date');
 }
 function goTo(d){
-  S.week=monday(d);S.tab='on';if(sheet.open)sheet.close();draw();
+  const stay=S.tab==='on';S.week=monday(d);S.tab='on';heldDay=d;if(sheet.open)sheet.close();draw(stay);
   $('#d'+d)?.scrollIntoView({behavior:calm()?'auto':'smooth'});
 }
 let toastT;function say(t){$('#toast').innerHTML=`<span>${esc(t)}</span>`;clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').innerHTML='',2800)}
@@ -338,8 +393,8 @@ document.addEventListener('click',ev=>{
   if(d.save)toggleSave(d.save);
   else if(d.open){S.open=d.open;if(wide.matches){draw();[...document.querySelectorAll('[data-open]')].find(x=>x.dataset.open===d.open)?.focus({preventScroll:true})}else showSheet(details(find(d.open)),'Event details')}
   else if(d.day)goTo(d.day);
-  else if(d.tab){S.tab=d.tab;draw();scrollTo(0,0)}
-  else if(d.week){S.week=add(S.week,Number(d.week));draw();scrollTo(0,0);$(`[data-week="${d.week}"]`)?.focus({preventScroll:true})}
+  else if(d.tab){S.tab=d.tab;heldDay=null;draw();scrollTo(0,0)}
+  else if(d.week){changeWeek(add(S.week,Number(d.week)));$(`[data-week="${d.week}"]`)?.focus({preventScroll:true})}
   else if(d.f){
     if(S.f.has(d.f))S.f.delete(d.f);else{(GROUPS.find(g=>g.includes(d.f))||[]).forEach(k=>S.f.delete(k));S.f.add(d.f)}
     if(GROUPS[0].includes(d.f))store.set('bdo-area',S.f.has('penge')?'local':S.f.has('central')?'central':S.f.has('other')?'other':'all');
